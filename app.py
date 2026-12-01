@@ -4,6 +4,7 @@ import requests
 import bs4 as bs
 import numpy as np
 import pandas as pd
+import urllib.error
 import urllib.request
 from flask import Flask, render_template, request
 from sklearn.metrics.pairwise import cosine_similarity
@@ -129,21 +130,28 @@ def recommend():
 
     cast_details = {cast_names[i]:[cast_ids[i], cast_profiles[i], cast_bdays[i], cast_places[i], cast_bios[i]] for i in range(len(cast_places))}
 
-    # web scraping to get user reviews from IMDB site
-    sauce = urllib.request.urlopen('https://www.imdb.com/title/{}/reviews?ref_=tt_ov_rt'.format(imdb_id)).read()
-    soup = bs.BeautifulSoup(sauce,'lxml')
-    soup_result = soup.find_all("div",{"class":"text show-more__control"})
-
+    # web scraping to get user reviews from IMDB site. IMDb may reject the
+    # request (403) or be unreachable; that must not break the detail page.
     reviews_list = [] # list of reviews
     reviews_status = [] # list of comments (good or bad)
-    for reviews in soup_result:
-        if reviews.string:
-            reviews_list.append(reviews.string)
-            # passing the review to our model
-            movie_review_list = np.array([reviews.string])
-            movie_vector = vectorizer.transform(movie_review_list)
-            pred = clf.predict(movie_vector)
-            reviews_status.append('Good' if pred else 'Bad')
+    try:
+        sauce = urllib.request.urlopen(
+            'https://www.imdb.com/title/{}/reviews?ref_=tt_ov_rt'.format(imdb_id),
+            timeout=10,
+        ).read()
+        soup = bs.BeautifulSoup(sauce,'lxml')
+        soup_result = soup.find_all("div",{"class":"text show-more__control"})
+
+        for reviews in soup_result:
+            if reviews.string:
+                reviews_list.append(reviews.string)
+                # passing the review to our model
+                movie_review_list = np.array([reviews.string])
+                movie_vector = vectorizer.transform(movie_review_list)
+                pred = clf.predict(movie_vector)
+                reviews_status.append('Good' if pred else 'Bad')
+    except (urllib.error.URLError, TimeoutError) as exc:
+        print("Could not fetch reviews from IMDb: {}".format(exc))
 
     # combining reviews and comments into a dictionary
     movie_reviews = {reviews_list[i]: reviews_status[i] for i in range(len(reviews_list))}     
