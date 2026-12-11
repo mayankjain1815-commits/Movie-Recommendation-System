@@ -18,23 +18,25 @@ except:
     print("Error in loading Artifacts")
 
 # creating a similarity matrix using count vectorizer and cosine similarity
+data = None
+similarity = None
+
+
 def create_similarity():
     try:
-        data = pd.read_csv("./Artifacts/main_data.csv")
-        data['movie_title'] = data['movie_title'].str.strip()
+        movie_data = pd.read_csv("./Artifacts/main_data.csv")
+        movie_data['movie_title'] = movie_data['movie_title'].str.strip()
         cv = CountVectorizer()
-        count_matrix = cv.fit_transform(data['comb']) 
-        similarity = cosine_similarity(count_matrix)
-        return data,similarity
+        count_matrix = cv.fit_transform(movie_data['comb'])
+        movie_similarity = cosine_similarity(count_matrix)
+        return movie_data, movie_similarity
     except Exception as e:
         print(e)
 
 def rcmd(m):
+    global data, similarity
     m = m.lower().strip()
-    try:
-        data.head()
-        similarity.shape 
-    except:
+    if data is None or similarity is None:
         data, similarity = create_similarity()
     if m not in data['movie_title'].unique():
         return('Sorry! The movie you requested is not in our database. Please check the spelling or try with some other movies')
